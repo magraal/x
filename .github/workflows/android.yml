@@ -34,6 +34,9 @@ jobs:
       CMAKE_VERSION: "3.22.1"
       BUILD_TOOLS_VERSION: "35.0.0"
       COMPILE_SDK: "36"
+      CMDLINE_TOOLS_VERSION: "11076708"
+      ANDROID_HOME: ${{ runner.temp }}/android-sdk
+      ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
       ENFORCER_ABIS: ${{ github.event.inputs.abis || 'arm64-v8a' }}
       ENFORCER_ALLOW_V7A: ${{ github.event.inputs.allow_armeabi_v7a || 'false' }}
 
@@ -47,13 +50,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
+      - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager \
+          set -euo pipefail
+          mkdir -p "${ANDROID_HOME}/cmdline-tools"
+          curl -fsSL -o "${RUNNER_TEMP}/cmdline-tools.zip" \
+            "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip"
+          unzip -q "${RUNNER_TEMP}/cmdline-tools.zip" -d "${RUNNER_TEMP}"
+          rm -rf "${ANDROID_HOME}/cmdline-tools/latest"
+          mv "${RUNNER_TEMP}/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest"
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" --licenses > /dev/null || true
+          "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" \
             "platforms;android-${COMPILE_SDK}" \
             "build-tools;${BUILD_TOOLS_VERSION}" \
             "ndk;${NDK_VERSION}" \
