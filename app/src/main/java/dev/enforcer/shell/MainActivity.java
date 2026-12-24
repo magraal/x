@@ -28,6 +28,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
@@ -48,6 +49,8 @@ public final class MainActivity extends Activity {
     private TouchControlsOverlay touchOverlay;
     private LogInputBridge inputBridge;
     private SafInventoryScanner scanner;
+    private Uri lastGameTree;
+    private LauncherState lastState = LauncherState.NO_FOLDER;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,8 +72,9 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> updateState(state, reason))
         );
         stateMachine.reset();
-        appendLine("Scope: launcher shell, SAF scanner, touch bridge, crash logger, and native probe. " +
-            "It does not run or include X-COM: Enforcer.");
+        appendLine("Scope: launcher shell, SAF scanner, touch bridge, crash logger, native probe, " +
+            "and a native 3D level explorer (world BSP + original textures, fly camera). " +
+            "The explorer is not the full game: no enemies, weapons, or mission rules yet.");
         handleOptionalExternalLink(getIntent());
     }
 
@@ -79,6 +83,7 @@ public final class MainActivity extends Activity {
     }
 
     private void updateState(LauncherState state, String reason) {
+        lastState = state;
         stateLine.setText("state=" + state.name() + "\nreason=" + reason);
         Log.i(TAG, "state=" + state.name() + " reason=" + reason);
     }
@@ -163,6 +168,7 @@ public final class MainActivity extends Activity {
         addButton(root, "Toggle touch controls", v -> toggleTouchOverlay());
         addButton(root, "Edit touch layout", v -> toggleTouchEdit());
         addButton(root, "Reset touch layout", v -> resetTouchLayout());
+        addButton(root, "Open 3D level explorer (Map00)", v -> openExplorer());
 
         output = new TextView(this);
         output.setTypeface(Typeface.MONOSPACE);
@@ -224,6 +230,23 @@ public final class MainActivity extends Activity {
         appendLine("touchLayout=reset to defaults");
     }
 
+    private void openExplorer() {
+        if (lastGameTree == null || lastState == LauncherState.NO_FOLDER) {
+            appendLine("explorer=blocked: pick the game data folder first (SAF)");
+            return;
+        }
+        if (lastState != LauncherState.READY_FOR_RE) {
+            appendLine("explorer=blocked: state=" + lastState.name()
+                + "; select the folder that contains System, Maps, Textures");
+            return;
+        }
+        Intent intent = new Intent(this, ExplorerActivity.class);
+        intent.putExtra(ExplorerActivity.EXTRA_TREE, lastGameTree.toString());
+        intent.putExtra(ExplorerActivity.EXTRA_MAP, "Map00");
+        startActivity(intent);
+        appendLine("explorer=opened Map00 (true first-person fly camera over the retail map)");
+    }
+
     private void pickGameFolder() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -247,6 +270,7 @@ public final class MainActivity extends Activity {
             return;
         }
         final Uri tree = data.getData();
+        lastGameTree = tree;
         String permission = "persistablePermission=granted\n";
         try {
             getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);

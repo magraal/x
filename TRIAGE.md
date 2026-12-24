@@ -119,3 +119,12 @@ Copy your own game data folder to a readable place (for example `/sdcard/Downloa
 - `exeFound=false` and state `INVALID_SET`: wrong folder. Select the parent of `System`.
 
 The scan is read-only. It does not delete, move, or copy game files.
+
+
+## Explorer check (v0.3.0)
+
+1. Pick the game data folder with SAF and wait for `state=READY_FOR_RE`.
+2. Tap **Open 3D level explorer (Map00)**. First run copies `Maps/Map00.xcm` and every `Textures/*.utx` into app-private storage; the status line shows copy progress.
+3. When the level appears: the status line shows `map=..., tris=..., textures=ok/total, start=1` (plus `missingPkg=` when a texture package could not be read).
+4. Move with the **MOVE** pad, turn with **LOOK**, hold **FIRE** for faster movement, **JUMP** flies up, **ALT** flies down, **II** exits back to the shell.
+5. If the screen stays black, check `adb logcat -s EnforcerExplorer` and the status line for `loadMap failed: ...` or `EGL init failed`.

@@ -108,3 +108,18 @@ Details: [RECORDS.md](RECORDS.md).
 - The owner installed and ran the APK on a Xiaomi 2506BPN68G (Android 17, API 37, arm64-v8a only, Mali-G925-Immortalis MC12). The SAF picker result and the Vulkan driver test were not reported.
 - GPU driver behavior for a specific phone model is unknown until the probe and `vulkaninfo`/`glxinfo` run on that device. The Vulkan loader loaded on the reported device, but no driver test ran.
 - No performance claims are made.
+
+
+## 7. v0.3.0: native level explorer
+
+Observed on the owner's retail data (2026-12-24, see `re/FINDINGS.md`): maps and textures are Unreal Engine 1 package files at package version 69; the world BSP is the largest `Model` export; textures are palettized P8 with palettes in the same `.utx` package.
+
+Decision: implement the first playable layer as a clean-room C++ reader plus an OpenGL ES 3 renderer inside the APK (`libenforcer_explorer.so`), not as an x86 translation stack. Reasons:
+
+- It uses only public file-format facts and data the owner supplies; it contains no game code.
+- It runs natively on arm64-v8a and Mali-G925 with GLES 3.2, without Wine/Box64.
+- The same reader is the base for later gameplay work: actor exports, UnrealScript bytecode, and textures are parsed from the same packages.
+
+Scope of this layer: world BSP triangles, original textures, flat normal-based shading, a fly camera from `PlayerStart`, and the existing touch overlay as input. Not in this layer: enemies, weapons, projectiles, pickups, doors/movers, collision, audio, HUD, mission rules, or the `Enforcer.u` UnrealScript VM.
+
+Verification: desktop parser matches a Python reference parser on 6 maps; a Python software rasterizer rendered `Map00.xcm` with original textures and showed a correct first-person view; the C++ reader reproduces the same counts and texture bytes. On-device run is not verified (no device/emulator in the build environment).
