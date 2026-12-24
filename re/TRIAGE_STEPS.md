@@ -97,3 +97,12 @@ Also add any new surprise (copy protection, extra launcher, unusual archive nest
 3. Walk with **MOVE**, turn with **LOOK**, hold **FIRE** to move faster, **JUMP**/**ALT** to change height, **II** to exit.
 4. Record in `docs/RECORDS.md`: frame rate feel, any missing textures (`missingPkg=`), crashes, and the status line text.
 5. If `loadMap failed`, capture `adb logcat -s EnforcerExplorer` and add the message to `re/FINDINGS.md` open questions.
+
+## 9. Play check (v0.4.0, on the phone)
+
+1. With the game folder selected and `state=READY_FOR_RE`, tap **PLAY Map00 (retro FPS mode)**.
+2. Wait for the copy and for the HUD line: `HP 100/100  Blaster inf  KILLS 0/20  SCORE 0  |  X-COM LAB`. `KILLS x/20` = 8 placed monsters + 12 `AlienGenerator` spawn points.
+3. Check: **MOVE** walks on the floor (no falling through, no wall pass), **LOOK** aims, **JUMP** jumps, **FIRE** shoots (tracer and lower-right muzzle flash), **ALT** restarts, **II** exits.
+4. Walk to an alien (a green sprite). It chases you and fires purple bolts; HP drops at the top line and the screen flashes red. Kill all aliens to see `LEVEL CLEAR ... tap FIRE to restart`. Walk over a green cross to add 25 HP; walk over a weapon box to switch to `ShotGun`/`FlameThrower` with ammo.
+5. Record in `docs/RECORDS.md`: frame rate feel, any missing textures (`missingPkg=`), crashes, the HUD line text, and whether `Map00` reaches `LEVEL CLEAR`.
+6. Known limits: sprites are placeholder billboards, not retail meshes. `Explore Map00 (fly camera only)` must still work and **II** must exit back to the shell.

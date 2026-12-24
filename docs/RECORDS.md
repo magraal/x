@@ -50,3 +50,17 @@ Derived conclusions for this device:
 - The GPU is Arm Mali, so PanVK is the Mesa Vulkan driver family (E8). The loader loads, but a working driver is not proven. Run `vulkaninfo --summary` after Termux is installed.
 
 Not yet observed: SAF folder picker scan (TRIAGE.md section 5), `adb` package fields, a working Vulkan driver (`vulkaninfo`), Termux probe output (`harness/termux_probe.sh`), and any game launch.
+
+## 11. v0.4.0 play mode record (desktop only)
+
+Date: 2026-12-24. Source: local build environment and desktop test binaries (retail data in /tmp only, not committed).
+
+- Local build: `gradle :app:assembleDebug -Penforcer.abis=arm64-v8a -Penforcer.allowArmeabiV7a=false --no-daemon` finished with `BUILD SUCCESSFUL`. APK: `app-debug.apk` (about 1.32 MB), versionName `0.4.0` (versionCode 4), contains `classes.dex`, `classes2.dex`, `classes3.dex`, `lib/arm64-v8a/libenforcer_explorer.so` and `lib/arm64-v8a/libenforcer_probe.so`.
+- `llvm-nm -D` on `libenforcer_explorer.so` lists `Java_dev_enforcer_shell_ExplorerNative_nativeOpenLevel`, `_nativeSetPlayMode`, `_nativeStatus`.
+- Native compile warnings: none after removing an unused constant.
+- Desktop simulation test (`play.cpp` + `ue1.cpp`, g++ `-O2 -Wall -Wextra`), retail `Map00`, `Map01`, `Map10`:
+  - `Map00`: title `X-COM LAB`; actors 33 (8 monsters, 12 generators, 13 items) -> 20 enemies, 13 pickups; player settles at floor z=0.00, grounded; walks 305 units/s; jump rises 118 units and lands; health pickup raises HP 50 -> 75; ground-floor fight kills a `Sectoid` in 0.35 s of blaster fire.
+  - `Map01`: title `KANYON KAOS`; 21 generators, 16 items; player settles on floor z=-1024; walks 430 units/s; jump works; line-of-sight kill of a `SnakeMan` in 0.68 s; enemy bolt hits the player (HP 100 -> 92).
+  - `Map10`: title `City Street Cleanup`; 0 enemies, 5 pickups; player settles on floor z=-944; walk and jump work.
+  - `Map16`: 11 `PlayerStart` actors have no floor below them in the parsed world model; not play-tested (open question 5 in `re/FINDINGS.md`).
+- Not observed: on-device run of play mode (no device or emulator here): GLES sprite/HUD rendering, frame rate, touch feel, orientation, and the SAF copy path in play mode.
