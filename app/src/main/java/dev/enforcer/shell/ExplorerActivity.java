@@ -28,17 +28,23 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Interactive level explorer: renders the world BSP of an X-COM: Enforcer map
- * (retail .xcm file and .utx textures from the user-selected SAF folder) with
- * OpenGL ES 3 and moves a fly camera with the same touch overlay as the shell.
+ * Renders an X-COM: Enforcer map (retail .xcm file and .utx textures from the
+ * user-selected SAF folder) with OpenGL ES 3 and the same touch overlay as the
+ * shell.
  *
- * This is not the game: there are no enemies, weapons, or mission rules.
+ * Explore mode moves a fly camera. Play mode (EXTRA_PLAY=true) runs the native
+ * clean-room game simulation over the same map data: walking with collision,
+ * a weapon against map enemies, pickups and enemy fire. It is a native
+ * reimplementation, not the original UnrealScript game logic.
  */
 public final class ExplorerActivity extends Activity implements SurfaceHolder.Callback {
 
     private static final String TAG = "EnforcerExplorer";
     public static final String EXTRA_TREE = "enforcer_tree";
     public static final String EXTRA_MAP = "enforcer_map";
+    public static final String EXTRA_PLAY = "enforcer_play";
+
+    private boolean playMode = false;
 
     private SurfaceView surfaceView;
     private TextView statusView;
@@ -61,7 +67,7 @@ public final class ExplorerActivity extends Activity implements SurfaceHolder.Ca
                 }
             } catch (Throwable ignored) {
             }
-            handler.postDelayed(this, 500);
+            handler.postDelayed(this, playMode ? 200 : 500);
         }
     };
 
@@ -72,6 +78,8 @@ public final class ExplorerActivity extends Activity implements SurfaceHolder.Ca
         gameDir = new File(getFilesDir(), "enforcer-game");
 
         final String tree = getIntent().getStringExtra(EXTRA_TREE);
+        playMode = getIntent().getBooleanExtra(EXTRA_PLAY, false);
+        ExplorerNative.nativeSetPlayMode(playMode);
         String map = getIntent().getStringExtra(EXTRA_MAP);
         if (map == null || map.trim().isEmpty()) {
             map = "Map00";
@@ -121,7 +129,7 @@ public final class ExplorerActivity extends Activity implements SurfaceHolder.Ca
         root.addView(statusView, sp);
         setContentView(root);
 
-        statusView.setText("preparing game data...");
+        statusView.setText(playMode ? "PLAY: preparing game data..." : "preparing game data...");
         surfaceView.getHolder().addCallback(this);
 
         if (tree == null || tree.isEmpty()) {
@@ -172,7 +180,7 @@ public final class ExplorerActivity extends Activity implements SurfaceHolder.Ca
                 copied++;
             }
             Log.i(TAG, "copied mapBytes=" + mapBytes + " utx=" + copied + " texBytes=" + texBytes);
-            setStatus("loading map " + mapName + "...");
+            setStatus("loading map " + mapName + (playMode ? " (play mode)..." : "..."));
             File mapOnDisk = new File(mapDir, mapName + ".xcm");
             String report = ExplorerNative.nativeOpenLevel(mapOnDisk.getAbsolutePath(),
                 texDir.getAbsolutePath());

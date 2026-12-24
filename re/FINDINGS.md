@@ -56,6 +56,15 @@ The owner's archive `X-COM_Enforcer.zip` was extracted on the build machine only
 
 - Derived: Map00's player start is at (498.5, -434.1, 112.0) with yaw 150.6 degrees. World bounds of Map00 are about x -6400..6400, y -2816..5632, z -2432..960 Unreal units.
 
+### Map actors (`.xcm` exports, observed 2026-12-24)
+
+- Observed: after the actor state frame, tagged properties include `Location` (Struct Vector, 12 bytes: 3 floats), `Rotation` (Struct Rotator, 12 bytes: 3 `i32`, yaw at index 1, 65536 = full turn), and object references stored as compact indices (negative = import).
+- Observed `ItemSpawner` property `ItemName`: an object reference to the item class. Names seen across all maps: `HealthPowerUp` (118), `ItemUnlocker` (16), `SpeedPowerUp` (9), `QuadPowerUp` (8), `ExtraLifePowerUp` (6), `Nuker`, `GodPowerUp`, `InvisiblePowerUp`, `GreedPowerUp`, `TimeShiftPowerUp`, `ShotGun`, `FlameThrower`, `RocketLauncher`, `LightningGun`, `FreezeGun`, `MedDataPoint`, `SmallDataPoint`, `BonusLetter_*`.
+- Observed `AlienGenerator`: `prototype` object reference (monster class, e.g. `Sectoid`) or, when `prototype` is absent, the first element of the `ExtraTypes` object array (e.g. `SnakeMan`). Monster class names seen as prototypes/types: `Sectoid`, `SnakeMan`, `Cyberdisc`, `Reaper`, `Chrysalid`, `Muton`, `ArmoredDrone`, `RepairBot`, `Basilisk`, `CyberDiscLarge`, `CyberAscidian`, `Sectopod`, `ReaperBoss`, `WingedTerror`, `Silverback`. `AlienGenerator` in `Map01` references non-monster classes (`Forcefields`, `EffectTrigger`).
+- Observed `LevelInfo` property `Title`: a string (compact-index length byte then characters, null padded), e.g. `X-COM LAB` (Map00), `KANYON KAOS` (Map01), `City Street Cleanup` (Map10), `NEW MARKET MAULERS` (Map16).
+- Observed placed monster actors: `Map00` has 6 `Sectoid` + 2 `SnakeMan` (plus 12 `AlienGenerator`, 13 `ItemSpawner`); `Map01` has 0 placed monsters (21 generators, 16 items); `Map10` has 0 enemies and 5 items; `Map16` has 0 placed monsters (31 generators, 24 items); `Human` (12-33 per map) appears in Map02/03/06/11/12/16.
+- Derived: an actor's `Location.z` is about 40 units above the floor (Observed: `Sectoid2` at z=359.4 over floor z=320; `Map10` player start z=-903.9 over floor -944). Player feet are placed at `Location.z` and settle onto the floor with gravity.
+
 ### Textures (`.utx`)
 
 - Observed: texture package version 69 (some older packages: 61 and 63, e.g. `Detail.utx`, `Palettes.utx`, `WeapEffects.utx`). All decoded textures in the version 69 packages are `TEXF_P8` (8-bit palettized, no `Format` tag).
@@ -73,15 +82,16 @@ The owner's archive `X-COM_Enforcer.zip` was extracted on the build machine only
 | Layer | Where it runs | Status | Notes |
 | --- | --- | --- | --- |
 | Native shell (launcher, SAF scanner, touch bridge, probe, crash logger) | Inside this APK | Built, v0.2.0 | No game code. |
-| Native level explorer (UE1 package reader + world BSP renderer + fly camera, original textures) | Inside this APK (C++ / GLES 3) | Built, v0.3.0; desktop-verified parser and software-render check; device run not verified | Reads `Maps/<name>.xcm` and `Textures/*.utx` copied from the user's SAF folder into app storage. Not the game: no enemies, weapons, or mission rules. |
+| Native level explorer (UE1 package reader + world BSP renderer + fly camera, original textures) | Inside this APK (C++ / GLES 3) | Built, v0.3.0; desktop-verified parser and software-render check; device run not verified | Reads `Maps/<name>.xcm` and `Textures/*.utx` copied from the user's SAF folder into app storage. |
+| Native play mode (clean-room FPS over map data: collision walking, blaster, placed/generator enemies, pickups, HUD) | Inside this APK (C++ / GLES 3) | Built, v0.4.0; desktop simulation test on Map00/Map01/Map10; device run not verified | Actor data comes from the map exports; enemy/item sprites are generated placeholders. Enemy AI, weapon feel and mission rules are native approximations, not the retail UnrealScript logic. |
 | Full game logic (UnrealScript actors, AI, weapons, mission flow, audio) | Not built | Not started | The game logic lives in `Enforcer.u` / `XCom.exe` (x86) plus UnrealScript bytecode in the map packages. Running it needs either an UnrealScript VM + actor reimplementation or an x86 translation layer. |
 | External runtime (Box64/Wine + GL bridge) | Outside the APK (Termux/Winlator class stack) | Not built, unverified | The device is 64-bit-only, so Box86 cannot run. |
 
 ## Current verdict
 
-Observed: `dev.enforcer.shell` 0.3.0 builds for arm64-v8a. The APK now reads the retail map format and draws the real level geometry with its real textures at interactive frame rate (GLES 3), with touch controls moving a fly camera around the level from the map's PlayerStart. Verified on the desktop: the C++ reader matches a Python reference parser on 6 maps and the texture decoder matches the reference decode; a software-rendered frame shows the level correctly.
+Observed: `dev.enforcer.shell` 0.4.0 builds for arm64-v8a. The APK reads the retail map format and draws the real level geometry with its real textures at interactive frame rate (GLES 3), with touch controls moving a fly camera around the level from the map's PlayerStart, and it runs a native clean-room play mode over the same map data (collision walking, blaster, map enemies, pickups, HUD). Verified on the desktop: the C++ reader matches a Python reference parser on 6 maps and the texture decoder matches the reference decode; a software-rendered frame shows the level correctly; the play simulation settles, walks, jumps, kills and picks up on Map00/Map01/Map10.
 
-Not verified: on-device run (no device or emulator here), so frame rate, touch feel, orientation, and the SAF copy path in `ExplorerActivity` are untested.
+Not verified: on-device run (no device or emulator here), so frame rate, touch feel, orientation, GLES sprite/HUD drawing, and the SAF copy path in `ExplorerActivity` are untested.
 
 ## Open questions
 
@@ -89,3 +99,5 @@ Not verified: on-device run (no device or emulator here), so frame rate, touch f
 2. Which exact UnrealScript classes drive actors, weapons and mission flow? Resolve by parsing `Enforcer.u` and the map actor properties.
 3. Do older texture packages (version 61/63: `Detail.utx`, `Palettes.utx`, `WeapEffects.utx`) use the pre-64 name table (no length prefix)? Resolve by reading their name tables; those textures currently draw gray.
 4. Can Box64/Box32 plus Wine start the game at all? Resolve only by an out-of-repo experiment.
+5. Why do all `Map16` `PlayerStart` actors sit at y 1192..1823 while the parsed world BSP triangles end at y 896 (a 300-unit gap; no floor below any start)? Resolve by checking whether Map16 has a second world model/sublevel or whether the play area is built from movers.
+6. Which retail actor meshes and animations live in `Enforcer.u` for the monster classes (`Sectoid`, `SnakeMan`, ...), and how are weapon/effect sprites stored in `WeapEffects.utx` (version 63 package)? Resolve by decoding the version 63 name table.
