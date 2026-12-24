@@ -1,0 +1,91 @@
+# Triage steps: inspect the extracted archive and update findings
+
+Do these in order. Steps 1 to 2 run on a desktop. Steps 3 to 6 run on the phone through the installed shell APK. Step 7 updates `re/FINDINGS.md`.
+
+Keep retail game files out of this repository and out of the APK at every step. Work on a copy you own.
+
+## 1. Extract and list the archive (desktop)
+
+```sh
+mkdir -p ~/enforcer-own && cd ~/enforcer-own
+unzip -q /path/to/X-COM_Enforcer.zip -d game
+find game -maxdepth 3 -type d | sort
+find game -type f | wc -l
+```
+
+Record: the top-level folder name, the folder that holds the `.exe`, and whether a `System` folder exists (E3 expects `<path-to-game>\System\XCom.ini`).
+
+## 2. Quick desktop inventory (desktop)
+
+```sh
+find game -type f | sed 's/.*\.//' | tr 'A-Z' 'a-z' | sort | uniq -c | sort -rn | head -30
+find game -iname '*.exe' -o -iname '*.dll' | sort
+```
+
+For each `.exe` and `.dll`, inspect the PE header and imports (needs `python3` with `pefile`, or `objdump -p`):
+
+```sh
+python3 -m pip install --user pefile
+python3 - <<'PY'
+import glob, pefile
+for path in sorted(glob.glob('game/**/*.[eE][xX][eE]', recursive=True) + glob.glob('game/**/*.[dD][lL][lL]', recursive=True)):
+    try:
+        pe = pefile.PE(path, fast_load=True)
+        pe.parse_data_directories()
+        imports = sorted({entry.dll.decode(errors='replace') for entry in getattr(pe, 'DIRECTORY_ENTRY_IMPORT', [])})
+        print(path, 'machine=0x%x' % pe.FILE_HEADER.Machine, 'imports=', imports)
+    except Exception as exc:
+        print(path, 'error', exc)
+PY
+```
+
+Record: DLL names, DirectX imports, machine type (`0x14c` = x86), and any unusual packer section names.
+
+## 3. Copy your own game folder to the phone
+
+Put the folder that contains `System` (the parent of `System`) under a place the SAF picker can reach, for example `/sdcard/Download/Enforcer`. Do not put it inside the app sandbox.
+
+## 4. Scan with the shell APK
+
+1. Open **Enforcer Shell** (`dev.enforcer.shell`).
+2. Tap **Pick game data folder (SAF)** and select `/sdcard/Download/Enforcer` (the folder that contains `System`).
+3. Read the on-screen report. The state line shows `state=READY_FOR_RE`, `READY_FOR_BRIDGE`, or `INVALID_SET`.
+
+Expected report fields: `exeFound=`, `peExeFound(MZ)=`, `dllCount=`, `totalFiles=`, `scanTruncated=`, `SystemFolderPresent=`, `extensions:`, `magicHex:`.
+
+- `INVALID_SET` with `exeFound=false`: you selected the wrong folder. Select the parent of `System`.
+- `scanTruncated=yes`: the tree has more than 5000 entries or is deeper than 6 levels. Select a narrower folder.
+- `magicHex` shows `4D5A=` for PE files and other 4-byte values for data files.
+
+## 5. Pull `re-inventory.json`
+
+```sh
+adb exec-out run-as dev.enforcer.shell cat files/logs/re-inventory.json > re-inventory.json
+python3 - <<'PY'
+import json
+d = json.load(open('re-inventory.json'))
+for key in ('exeFound', 'peExeFound', 'dllCount', 'totalFiles', 'totalDirs', 'totalBytes', 'scanTruncated', 'systemFolderPresent'):
+    print(key, '=', d[key])
+print('topLevel =', d['topLevel'])
+print('extensions =', d['extensions'])
+print('magicCounts =', d['magicCounts'])
+PY
+```
+
+Keep the JSON out of git if it lists file names you do not want to publish.
+
+## 6. Touch controls and probe sanity check
+
+1. Tap **Toggle touch controls**. Drag on **MOVE** and **LOOK**, tap **FIRE**, **ALT**, **JUMP**, **II**. Each event prints `input: ...` in the app log area.
+2. Tap **Edit touch layout**. Drag a control to move it, drag the blue corner handle to resize it, double tap to change opacity. Tap **Reset touch layout** to restore defaults.
+3. Tap **Run device + renderer probe** and confirm the old fields (`nativeAbi`, `nativeRenderer`, `nativeVulkan`) still appear.
+
+## 7. Update `re/FINDINGS.md`
+
+For each question in `re/FINDINGS.md`:
+
+- Replace "Unknown" with the observed value and label it Observed.
+- Say where the value came from (desktop command or the scan JSON field).
+- If a check could not run, say so and keep the item open. Absence is not proof.
+
+Also add any new surprise (copy protection, extra launcher, unusual archive nesting) to the open questions list.
