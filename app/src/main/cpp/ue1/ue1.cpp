@@ -592,6 +592,106 @@ bool loadMap(const std::string& mapPath, Geometry& out, std::string& err) {
         }
     }
 
+    // Gameplay actors and level title. Only the classes the play mode uses
+    // are parsed; every other export stays untouched.
+    auto isMonster = [](const std::string& c) {
+        static const char* kNames[] = {
+            "Sectoid", "SnakeMan", "Cyberdisc", "Reaper", "Chrysalid", "Muton",
+            "ArmoredDrone", "RepairBot", "Basilisk", "CyberDiscLarge", "CyberAscidian",
+            "Sectopod", "ReaperBoss", "WingedTerror", "Silverback"};
+        for (const char* n : kNames) {
+            if (c == n) return true;
+        }
+        return false;
+    };
+    for (int i = 0; i < int(pkg.exports.size()); i++) {
+        const std::string cls = pkg.classNameOf(i);
+        const bool monster = isMonster(cls);
+        const bool spawner = cls == "ItemSpawner";
+        const bool generator = cls == "AlienGenerator";
+        const bool info = cls == "LevelInfo";
+        if (!monster && !spawner && !generator && !info) continue;
+        const Export& e = pkg.exports[i];
+        size_t eEnd = size_t(e.off) + size_t(e.size);
+        if (eEnd > pkg.bytes.size()) continue;
+        size_t propsPos = actorPropsStart(pkg, e);
+        Reader pr(pkg.bytes.data(), pkg.bytes.size(), propsPos);
+        float loc[3] = {0, 0, 0};
+        int32_t rot[3] = {0, 0, 0};
+        bool haveLoc = false, haveRot = false;
+        int itemRef = 0;
+        bool haveItem = false;
+        int extraRef = 0;
+        bool haveExtra = false;
+        std::string title;
+        for (int guard = 0; guard < 512; guard++) {
+            Tag t;
+            if (!nextTag(pkg, pr, eEnd, t)) break;
+            const std::string& name = pkg.name(t.nameIdx);
+            if (name == "Location" && t.size == 12) {
+                Reader vr(pkg.bytes.data(), pkg.bytes.size(), t.valPos);
+                for (int k = 0; k < 3; k++) loc[k] = vr.f32();
+                haveLoc = true;
+            } else if (name == "Rotation" && t.size == 12) {
+                Reader vr(pkg.bytes.data(), pkg.bytes.size(), t.valPos);
+                for (int k = 0; k < 3; k++) rot[k] = vr.i32();
+                haveRot = true;
+            } else if (t.type == 5 &&
+                       (name == "ItemName" || name == "prototype" || name == "ExtraTypes")) {
+                // Object reference stored as a compact index (positive export,
+                // negative import). ExtraTypes is an array of object references;
+                // its first element is read.
+                Reader vr(pkg.bytes.data(), pkg.bytes.size(), t.valPos);
+                int ref = vr.ci();
+                if (name == "ItemName") {
+                    itemRef = ref;
+                    haveItem = true;
+                } else if (name == "prototype") {
+                    if (!haveItem) {
+                        itemRef = ref;
+                        haveItem = true;
+                    }
+                } else if (!haveExtra) {
+                    extraRef = ref;
+                    haveExtra = true;
+                }
+            } else if (info && name == "Title" && t.type == 13) {
+                // FString: compact-index length, then characters (null padded).
+                Reader vr(pkg.bytes.data(), pkg.bytes.size(), t.valPos);
+                int len = vr.ci();
+                if (len > 0 && len < 512 && vr.ok(size_t(len))) {
+                    title.clear();
+                    for (int k = 0; k < len; k++) {
+                        char c = char(vr.u8());
+                        if (c != 0) title.push_back(c);
+                    }
+                }
+            }
+        }
+        if (info) {
+            if (!title.empty()) out.levelTitle = title;
+            continue;
+        }
+        if (!haveLoc) continue;
+        if (generator && !haveItem && haveExtra) {
+            // Many generators leave prototype empty and list types in ExtraTypes.
+            itemRef = extraRef;
+            haveItem = true;
+        }
+        Geometry::Actor a;
+        a.cls = cls;
+        a.name = pkg.name(e.nameIdx);
+        a.item = haveItem ? pkg.objName(itemRef) : std::string();
+        a.x = loc[0];
+        a.y = loc[1];
+        a.z = loc[2];
+        if (haveRot) {
+            const float kDeg = 2.0f * 3.14159265358979f / 65536.0f;
+            a.yaw = float(rot[1]) * kDeg;
+        }
+        out.actors.push_back(a);
+    }
+
     err.clear();
     return true;
 }

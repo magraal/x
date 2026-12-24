@@ -28,6 +28,19 @@ struct Geometry {
     std::vector<Batch> batches;
     std::vector<TexRef> textures;
 
+    // Gameplay actors read from the map: monsters, item spawners, alien
+    // generators (item = prototype class name for generators, item class
+    // name for spawners), plus any other actor class with a Location.
+    struct Actor {
+        std::string cls;    // actor class name, e.g. "Sectoid"
+        std::string name;   // export name, e.g. "Sectoid2"
+        std::string item;   // ItemSpawner: item object name; AlienGenerator: prototype
+        float x = 0, y = 0, z = 0;
+        float yaw = 0;      // radians
+    };
+    std::vector<Actor> actors;
+    std::string levelTitle;  // LevelInfo Title (FString), empty when absent
+
     bool hasStart = false;
     float startPos[3] = {0, 0, 0};
     float startYaw = 0;    // radians
