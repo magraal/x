@@ -12,6 +12,9 @@ final class ExplorerNative {
     private ExplorerNative() {
     }
 
+    /** Selects the native mode: false = explore (fly camera), true = play. */
+    static native void nativeSetPlayMode(boolean play);
+
     /** Loads a map and its textures. Returns a one-line report. Blocking. */
     static native String nativeOpenLevel(String mapPath, String textureDir);
 
