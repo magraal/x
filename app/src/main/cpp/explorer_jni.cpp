@@ -368,6 +368,7 @@ void renderThreadMain() {
     }
     Camera cam;
     int lastMs = 0;
+    struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     lastMs = int(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
     int frames = 0;
@@ -490,7 +491,7 @@ Java_dev_enforcer_shell_ExplorerNative_nativeOpenLevel(JNIEnv* env, jclass, jstr
     std::lock_guard<std::mutex> lock(g.geoMutex);
     g.geo = std::move(geo);
     g.textures = std::move(texs);
-    g.textureVersion++;
+    g.geoVersion++;
     char buf[512];
     snprintf(buf, sizeof(buf),
              "map=%s nodes=%d surfs=%d points=%d verts=%d polys=%d tris=%d batches=%d "
