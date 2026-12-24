@@ -1,0 +1,15 @@
+.gradle/
+local.properties
+**/build/
+.cxx/
+*.apk
+*.aab
+*.iml
+.idea/
+artifacts/
+apk-libs/
+*.log
+enforcer-logcat.txt
+crash-buffer.txt
+crash-selftest.txt
+runtime-probe-latest.txt
