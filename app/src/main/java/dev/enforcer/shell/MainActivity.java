@@ -73,8 +73,9 @@ public final class MainActivity extends Activity {
         );
         stateMachine.reset();
         appendLine("Scope: launcher shell, SAF scanner, touch bridge, crash logger, native probe, " +
-            "and a native 3D level explorer (world BSP + original textures, fly camera). " +
-            "The explorer is not the full game: no enemies, weapons, or mission rules yet.");
+            "a native 3D level explorer (world BSP + original textures, fly camera), and a native " +
+            "play mode over the retail map data (walking with collision, blaster, map enemies, " +
+            "pickups). Play mode is a clean-room reimplementation, not the original game logic.");
         handleOptionalExternalLink(getIntent());
     }
 
@@ -168,7 +169,8 @@ public final class MainActivity extends Activity {
         addButton(root, "Toggle touch controls", v -> toggleTouchOverlay());
         addButton(root, "Edit touch layout", v -> toggleTouchEdit());
         addButton(root, "Reset touch layout", v -> resetTouchLayout());
-        addButton(root, "Open 3D level explorer (Map00)", v -> openExplorer());
+        addButton(root, "PLAY Map00 (retro FPS mode)", v -> openPlay());
+        addButton(root, "Explore Map00 (fly camera only)", v -> openExplorer());
 
         output = new TextView(this);
         output.setTypeface(Typeface.MONOSPACE);
@@ -231,20 +233,32 @@ public final class MainActivity extends Activity {
     }
 
     private void openExplorer() {
+        launchLevel(false);
+    }
+
+    private void openPlay() {
+        launchLevel(true);
+    }
+
+    private void launchLevel(boolean play) {
+        final String tag = play ? "play" : "explorer";
         if (lastGameTree == null || lastState == LauncherState.NO_FOLDER) {
-            appendLine("explorer=blocked: pick the game data folder first (SAF)");
+            appendLine(tag + "=blocked: pick the game data folder first (SAF)");
             return;
         }
         if (lastState != LauncherState.READY_FOR_RE) {
-            appendLine("explorer=blocked: state=" + lastState.name()
+            appendLine(tag + "=blocked: state=" + lastState.name()
                 + "; select the folder that contains System, Maps, Textures");
             return;
         }
         Intent intent = new Intent(this, ExplorerActivity.class);
         intent.putExtra(ExplorerActivity.EXTRA_TREE, lastGameTree.toString());
         intent.putExtra(ExplorerActivity.EXTRA_MAP, "Map00");
+        intent.putExtra(ExplorerActivity.EXTRA_PLAY, play);
         startActivity(intent);
-        appendLine("explorer=opened Map00 (true first-person fly camera over the retail map)");
+        appendLine(play
+            ? "play=opened Map00: native play mode (walk, shoot Aliens, pick up items)"
+            : "explorer=opened Map00 (first-person fly camera over the retail map)");
     }
 
     private void pickGameFolder() {
