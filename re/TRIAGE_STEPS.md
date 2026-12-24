@@ -89,3 +89,11 @@ For each question in `re/FINDINGS.md`:
 - If a check could not run, say so and keep the item open. Absence is not proof.
 
 Also add any new surprise (copy protection, extra launcher, unusual archive nesting) to the open questions list.
+
+## 8. Explorer check (v0.3.0, on the phone)
+
+1. With the game folder selected and `state=READY_FOR_RE`, tap **Open 3D level explorer (Map00)**.
+2. Wait for the texture copy (first run only) and the status line `map=Map00.xcm ... tris=6592 ... start=1`.
+3. Walk with **MOVE**, turn with **LOOK**, hold **FIRE** to move faster, **JUMP**/**ALT** to change height, **II** to exit.
+4. Record in `docs/RECORDS.md`: frame rate feel, any missing textures (`missingPkg=`), crashes, and the status line text.
+5. If `loadMap failed`, capture `adb logcat -s EnforcerExplorer` and add the message to `re/FINDINGS.md` open questions.

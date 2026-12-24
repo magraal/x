@@ -26,3 +26,15 @@ target_link_options(
     "-Wl,--no-undefined"
 )
 target_link_libraries(enforcer_probe PRIVATE EGL GLESv2 log dl)
+
+# Native level explorer: UE1 map/texture reader + EGL/GLES3 renderer.
+add_library(enforcer_explorer SHARED explorer_jni.cpp ue1/ue1.cpp)
+target_include_directories(enforcer_explorer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(enforcer_explorer PRIVATE -Wall -Wextra)
+target_link_options(
+    enforcer_explorer
+    PRIVATE
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,--no-undefined"
+)
+target_link_libraries(enforcer_explorer PRIVATE EGL GLESv3 android log)
