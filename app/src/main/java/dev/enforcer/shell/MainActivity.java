@@ -17,6 +17,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -49,7 +50,8 @@ public final class MainActivity extends Activity {
     private TouchControlsOverlay touchOverlay;
     private LogInputBridge inputBridge;
     private SafInventoryScanner scanner;
-    private Uri lastGameTree;
+    private final List<Uri> lastGameTrees = new ArrayList<>();
+    private EditText mapNameField;
     private LauncherState lastState = LauncherState.NO_FOLDER;
 
     @Override
@@ -162,7 +164,20 @@ public final class MainActivity extends Activity {
         stateLine.setPadding(0, 8, 0, 8);
         addFullWidth(root, stateLine);
 
-        addButton(root, "Pick game data folder (SAF)", v -> pickGameFolder());
+        LinearLayout mapRow = new LinearLayout(this);
+        mapRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView mapLabel = new TextView(this);
+        mapLabel.setText("Map name: ");
+        mapRow.addView(mapLabel);
+        mapNameField = new EditText(this);
+        mapNameField.setText("Map00");
+        mapNameField.setSingleLine(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        mapRow.addView(mapNameField, lp);
+        addFullWidth(root, mapRow);
+
+        addButton(root, "Pick a game data folder (adds to list; pick whole folder or Maps/Textures/System separately)", v -> pickGameFolder());
+        addButton(root, "Clear picked folders", v -> { lastGameTrees.clear(); appendLine("pickedFolders=cleared"); });
         addButton(root, "Run device + renderer probe", v -> runRuntimeProbe());
         addButton(root, "Show crash log summary", v -> runCrashSummary());
         addButton(root, "Write crash logger self-test", v -> runCrashSelfTest());
@@ -242,23 +257,31 @@ public final class MainActivity extends Activity {
 
     private void launchLevel(boolean play) {
         final String tag = play ? "play" : "explorer";
-        if (lastGameTree == null || lastState == LauncherState.NO_FOLDER) {
-            appendLine(tag + "=blocked: pick the game data folder first (SAF)");
+        if (lastGameTrees.isEmpty() || lastState == LauncherState.NO_FOLDER) {
+            appendLine(tag + "=blocked: pick at least one game data folder first (SAF)");
             return;
         }
-        if (lastState != LauncherState.READY_FOR_RE) {
-            appendLine(tag + "=blocked: state=" + lastState.name()
-                + "; select the folder that contains System, Maps, Textures");
+        if (lastState == LauncherState.SCANNING) {
+            appendLine(tag + "=blocked: scan is still running; wait for it to finish");
             return;
+        }
+        String map = (mapNameField == null) ? "" : mapNameField.getText().toString().trim();
+        if (map.isEmpty()) {
+            map = "Map00";
+        }
+        StringBuilder trees = new StringBuilder();
+        for (Uri u : lastGameTrees) {
+            if (trees.length() > 0) trees.append('\n');
+            trees.append(u.toString());
         }
         Intent intent = new Intent(this, ExplorerActivity.class);
-        intent.putExtra(ExplorerActivity.EXTRA_TREE, lastGameTree.toString());
-        intent.putExtra(ExplorerActivity.EXTRA_MAP, "Map00");
+        intent.putExtra(ExplorerActivity.EXTRA_TREE, trees.toString());
+        intent.putExtra(ExplorerActivity.EXTRA_MAP, map);
         intent.putExtra(ExplorerActivity.EXTRA_PLAY, play);
         startActivity(intent);
         appendLine(play
-            ? "play=opened Map00: native play mode (walk, shoot Aliens, pick up items)"
-            : "explorer=opened Map00 (first-person fly camera over the retail map)");
+            ? "play=opened " + map + ": native play mode (walk, shoot Aliens, pick up items)"
+            : "explorer=opened " + map + " (first-person fly camera over the retail map)");
     }
 
     private void pickGameFolder() {
@@ -284,7 +307,9 @@ public final class MainActivity extends Activity {
             return;
         }
         final Uri tree = data.getData();
-        lastGameTree = tree;
+        if (!lastGameTrees.contains(tree)) {
+            lastGameTrees.add(tree);
+        }
         String permission = "persistablePermission=granted\n";
         try {
             getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -292,6 +317,7 @@ public final class MainActivity extends Activity {
             permission = "persistablePermission=failed (" + e.getMessage() + ")\n";
         }
         stateMachine.onFolderPicked(tree.toString());
+        appendLine("pickedFolders=" + lastGameTrees.size() + " (latest=" + tree + ")");
         final String permissionLine = permission;
 
         new Thread(() -> {
@@ -331,7 +357,6 @@ public final class MainActivity extends Activity {
             .append(", com.termux.api=").append(packageState("com.termux.api"))
             .append(", com.winlator=").append(packageState("com.winlator"))
             .append('\n');
-        report.append("inputBridge=").append(inputBridge.snapshot()).append('\n');
         report.append(collectExitInfo());
         showReport("runtime-probe", "Device + renderer probe", report.toString());
     }
