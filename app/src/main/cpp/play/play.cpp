@@ -572,8 +572,9 @@ void init(World& w, const ue1::Geometry& g) {
             p.z = a.z;
             p.name = a.item.empty() ? "Item" : a.item;
             if (p.name == "HealthPowerUp") p.kind = 0;
-            else if (p.name == "ShotGun" || p.name == "FlameThrower" || p.name == "RocketLauncher" ||
-                     p.name == "LightningGun" || p.name == "FreezeGun" || p.name == "Nuker") p.kind = 1;
+            else if (p.name == "FlameThrower") p.kind = 2;
+            else if (p.name == "ShotGun" || p.name == "RocketLauncher" || p.name == "LightningGun" ||
+                     p.name == "FreezeGun" || p.name == "Nuker") p.kind = 1;
             else p.kind = 3;
             w.pickups.push_back(p);
             continue;
@@ -757,6 +758,11 @@ void step(World& w, const Input& in, float dt) {
                 w.weapon = 1;
                 w.ammo += 30;
                 w.score += 20;
+                setMessage(w, "Picked up " + p.name);
+            } else if (p.kind == 2) {
+                w.weapon = 2;
+                w.ammo += 60;
+                w.score += 25;
                 setMessage(w, "Picked up " + p.name);
             } else {
                 w.score += 50;
