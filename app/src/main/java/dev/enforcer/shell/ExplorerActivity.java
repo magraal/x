@@ -143,21 +143,49 @@ public final class ExplorerActivity extends Activity implements SurfaceHolder.Ca
 
     private void prepareAndLoad(String tree, String mapName) {
         try {
-            DocumentFile root = DocumentFile.fromTreeUri(this, Uri.parse(tree));
-            if (root == null) {
+            List<DocumentFile> roots = new ArrayList<>();
+            for (String part : tree.split("\n")) {
+                String t = part.trim();
+                if (t.isEmpty()) continue;
+                DocumentFile r = DocumentFile.fromTreeUri(this, Uri.parse(t));
+                if (r != null) roots.add(r);
+            }
+            if (roots.isEmpty()) {
                 setStatus("game folder is not accessible");
                 return;
             }
-            DocumentFile maps = root.findFile("Maps");
-            DocumentFile textures = root.findFile("Textures");
+            DocumentFile maps = null;
+            DocumentFile textures = null;
+            for (DocumentFile root : roots) {
+                if (maps == null) {
+                    DocumentFile m = findNamedDir(root, "Maps", 0, 6);
+                    if (m == null && hasExtension(root, ".xcm")) {
+                        m = root;
+                    }
+                    if (m == null) {
+                        m = findDirWithExtension(root, ".xcm", 0, 6);
+                    }
+                    if (m != null) maps = m;
+                }
+                if (textures == null) {
+                    DocumentFile tx = findNamedDir(root, "Textures", 0, 6);
+                    if (tx == null && hasExtension(root, ".utx")) {
+                        tx = root;
+                    }
+                    if (tx == null) {
+                        tx = findDirWithExtension(root, ".utx", 0, 6);
+                    }
+                    if (tx != null) textures = tx;
+                }
+            }
             File mapDir = new File(gameDir, "Maps");
             File texDir = new File(gameDir, "Textures");
             mapDir.mkdirs();
             texDir.mkdirs();
 
-            DocumentFile mapFile = maps != null ? maps.findFile(mapName + ".xcm") : null;
+            DocumentFile mapFile = maps != null ? findFileIgnoreCase(maps, mapName + ".xcm") : null;
             if (mapFile == null || !mapFile.isFile()) {
-                setStatus("map not found: Maps/" + mapName + ".xcm");
+                setStatus("map not found: Maps/" + mapName + ".xcm. Pick the folder that contains Maps, Textures, and System together.");
                 return;
             }
             long mapBytes = copyIfNeeded(mapFile, new File(mapDir, mapName + ".xcm"));
@@ -221,6 +249,93 @@ public final class ExplorerActivity extends Activity implements SurfaceHolder.Ca
             throw new IllegalStateException("rename failed for " + dst);
         }
         return tmp.length();
+    }
+
+    private DocumentFile findFileIgnoreCase(DocumentFile dir, String name) {
+        if (dir == null || !dir.isDirectory()) {
+            return null;
+        }
+        try {
+            for (DocumentFile f : dir.listFiles()) {
+                if (f != null && f.isFile() && f.getName() != null
+                        && f.getName().equalsIgnoreCase(name)) {
+                    return f;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private DocumentFile findDirWithExtension(DocumentFile dir, String ext, int depth, int maxDepth) {
+        if (dir == null || !dir.isDirectory()) {
+            return null;
+        }
+        if (hasExtension(dir, ext)) {
+            return dir;
+        }
+        if (depth >= maxDepth) {
+            return null;
+        }
+        try {
+            for (DocumentFile c : dir.listFiles()) {
+                if (c != null && c.isDirectory()) {
+                    DocumentFile r = findDirWithExtension(c, ext, depth + 1, maxDepth);
+                    if (r != null) {
+                        return r;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private DocumentFile findNamedDir(DocumentFile dir, String name, int depth, int maxDepth) {
+        if (dir == null || !dir.isDirectory()) {
+            return null;
+        }
+        String n = dir.getName();
+        if (n != null && n.equalsIgnoreCase(name)) {
+            return dir;
+        }
+        if (depth >= maxDepth) {
+            return null;
+        }
+        DocumentFile[] children;
+        try {
+            children = dir.listFiles();
+        } catch (Throwable t) {
+            return null;
+        }
+        if (children == null) {
+            return null;
+        }
+        for (DocumentFile c : children) {
+            if (c != null && c.isDirectory()) {
+                DocumentFile r = findNamedDir(c, name, depth + 1, maxDepth);
+                if (r != null) {
+                    return r;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean hasExtension(DocumentFile dir, String ext) {
+        if (dir == null || !dir.isDirectory()) {
+            return false;
+        }
+        try {
+            for (DocumentFile f : dir.listFiles()) {
+                String n = f.getName();
+                if (f.isFile() && n != null && n.toLowerCase(Locale.US).endsWith(ext)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     private void setStatus(String text) {
